@@ -194,7 +194,7 @@ def main():
         for g in opt.param_groups:
             g["lr"] = cosine_lr(step, total_steps, warmup, lr, args.min_lr_ratio)
         if args.task == "cpt":
-            win = torch.from_numpy(next(gen))
+            win = next(gen)   # cpt_batches oddaje CPU Tensor (konwencja jak sft_batch)
             x, y = win[:, :-1].to(device), win[:, 1:].to(device)
         else:
             x, y = sft_batch(tokens, plens, args.micro_batch, rng, device)

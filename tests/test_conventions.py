@@ -37,11 +37,13 @@ def test_sft_padding():
 
 
 def test_cpt_windows():
-    stream = np.arange(2050, dtype=np.uint32)
+    stream = np.arange(2050, dtype=np.int64)   # load_data("cpt") oddaje int64 — fixture 1:1
     g = cpt_batches(stream, 128, 2, np.random.default_rng(0))
     w = next(g)
     assert w.shape == (2, 129)
-    print("OK  cpt windows: context+1 per window")
+    assert torch.is_tensor(w), "cpt_batches oddaje Tensor (pętla treningowa robi .to(device), nie from_numpy)"
+    assert w.dtype == torch.int64, "okna int64 (indeksy embeddingow)"
+    print("OK  cpt windows: context+1 per window, Tensor int64")
 
 
 def test_cosine():
