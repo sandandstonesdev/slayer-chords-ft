@@ -137,6 +137,7 @@ python merge_adapter.py --adapter outputs/chords_sft/last.pt --out outputs/chord
 - **r32/alpha32 wszędzie** (CPT i SFT): `--init-adapter` wymaga zgodnego ranka; od tej wersji payload zapisuje `lora_rank`/`lora_alpha`, więc bench/generate/merge czytają rank z checkpointu (fallback 32 dla starszych).
 - **Kontrola kroków**: `total optimizer steps` > 0 zawsze; mały korpus → małe `--micro-batch`, `--grad-accum 1`.
 - **Prompty wielolinijkowe** (kończą się `\nDiagram:\n`): w generate.py używaj `--prompts-format blocks` (bloki rozdzielone linią `===`); format `lines` (1 prompt/linię) rozbija prompt na kawałki.
+- **Demo generowania (bench1) wylacznie tematyczne**: 3 akordy + 3 skale Z TRENINGU; anty-regresję na neutralnym PL mierzy osobno `bench.py` na CE (jest o PPL, nie o generowanie). Viewer pokazuje KANON (oczekiwany diagram z `build_chords`) obok BAZA vs CPT.
 - **Val CE na oku**: korpus syntetyczny, deterministyczny — overfitting przychodzi szybko; rosnące val CE = przerwij (checkpoint `last.pt` co `--save-every`).
 - **Dekontaminacja po MARKERACH** (`Diagram chwytu h:`, `akord a7`...), nie po literach — litera `h` w prozie teoretycznej jest celowa (uczy notacji PL).
 - Zbiory `sft_eval_*.jsonl` **ZAMKNIĘTE** — użyte raz, na końcu; wynik (trafność + CI) do karty modelu. `run_full.py` pilnuje tego bramką (odmawia przy istniejących `bench/gen_*.txt`).

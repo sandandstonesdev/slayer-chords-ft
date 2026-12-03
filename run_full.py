@@ -202,12 +202,15 @@ def stage_cpt():
 
 
 def _bench1_prompts():
+    """Demo generowania przed/po: wylacznie tematycznie — 3 akordy + 3 skale z treningu.
+    (Anty-regresje na neutralnym PL mierzy osobno bench.py na CE — nie mieszamy z demo.)"""
     import json as _json
     pairs = [_json.loads(l) for l in (ROOT / "data/sft_train.jsonl").read_text(encoding="utf-8").splitlines()]
-    thematic = [p["prompt"] for p in pairs
-                if ("akord" in p["prompt"].lower() or "chwyt" in p["prompt"].lower()
-                    or "skal" in p["prompt"].lower())][:5]
-    prompts = thematic + ["Dzień zaczął się zwykle: kawa, wiadomości, i"]   # kontrola neutralna
+    chord = [p["prompt"] for p in pairs
+             if ("akord" in p["prompt"].lower() or "chwyt" in p["prompt"].lower())][:3]
+    scale = [p["prompt"] for p in pairs if "skal" in p["prompt"].lower()][:3]
+    prompts = chord + scale
+    gate(len(prompts) == 6, f"oczekiwano 6 prompty demo (3+3), jest {len(prompts)}")
     (ROOT / "bench").mkdir(exist_ok=True)
     (ROOT / "bench/prompts_cpt.txt").write_text("\n===\n".join(prompts), encoding="utf-8")
     return prompts
