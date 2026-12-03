@@ -1,0 +1,23 @@
+# Normalizacja koncow linii: LF w repo, checkout natywny
+* text=auto
+
+# Tekst
+*.py   text
+*.md   text
+*.txt  text
+*.json text
+*.yml  text
+*.csv  text
+requirements.txt text
+*.sh   text eol=lf
+
+# Notebooki jako tekst (diff czytelny przy zmianach komorek)
+*.ipynb text
+
+# Binaria (checkpoiny, tensory, obrazy)
+*.pt          binary
+*.npz         binary
+*.safetensors binary
+*.png         binary
+*.jpg         binary
+*.tar.gz      binary

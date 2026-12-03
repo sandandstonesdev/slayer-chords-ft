@@ -1,0 +1,24 @@
+# Artefakty Pythona
+__pycache__/
+*.py[cod]
+
+# Runy treningowe (adaptery/merged, logi) — tworzy run_full.py / notebooki
+outputs/
+
+# Dane: 100% syntetyczne, deterministycznie regenerowalne (build_chords.py --seed 21450)
+data/
+
+# Wyjscia bench/generowania (prompty eval, generacje, metryki, wyniki CE/PPL)
+bench/*
+!bench/prompts_chords.txt
+
+# Checkpointy / tensory (nigdy w repo)
+*.pt
+*.npz
+*.safetensors
+
+# Edytory / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
