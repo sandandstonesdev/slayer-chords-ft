@@ -66,6 +66,10 @@ def main():
                          "(prompty wielolinijkowe, verbatim)")
     args = ap.parse_args()
 
+    if not Path(args.prompts).is_file():
+        raise SystemExit(f"brak pliku promptow: {args.prompts} "
+                          "(demo CPT: bench/prompts_smoke_cpt.txt; demo SFT: bench/prompts_smoke.txt)")
+
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, _, folder = load_base_110(device=device)
     tok = load_tokenizer(folder)
