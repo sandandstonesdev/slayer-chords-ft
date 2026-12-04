@@ -301,7 +301,7 @@ def main():
     ap.add_argument("--force-retrain", action="store_true",
                     help="przelicz cpt/sft mimo istniejacych checkpointow")
     ap.add_argument("--epochs-cpt", type=float, default=0.04,
-                    help="epoki CPT smoke (domysl ~24 kroki; pelny run w run_full.py)")
+                    help="epoki CPT smoke (domysl ~37 krokow; pelny run w run_full.py)")
     ap.add_argument("--epochs-sft", type=float, default=0.5,
                     help="epoki SFT smoke (domysl; pelny run w run_full.py)")
     ARGS = ap.parse_args()

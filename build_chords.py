@@ -5,7 +5,7 @@ praca własna). Format 1:1 z obrazkami referencyjnymi — JEDNA tabela dla akord
 i skal (okno ZAWSZE 5 progów, puste kolumny zostają, komórka 6 znaków, kolumny
 po |; struny e,B,G,D,A,E od góry):
   - akordy: nagłówek "sym (na gryfie, progi lo-hi)", okno od progu 0 (chwyt
-    sięgający ponad okno przesuwa je; przy obecnych 12 chwytach wszystkie
+    sięgający ponad okno przesuwa je; przy obecnych 16 chwytach wszystkie
     mieszczą się w progach 0-4); 0 = struna otwarta,
     PUSTY WIERSZ = struna niegrana (dawniej "x"); notacja PL (h = B);
   - skale: format "pozycja" (nagłówek "sym (pozycja n)", pryma w nawiasie (n),
@@ -61,6 +61,10 @@ CHORDS = {
     "h":  ("h dur (H = B wg konwencji PL)", [2, 4, 4, 4, 2,"x"]),
     "a7": ("a7 (septymowa)",  [ 0, 1, 0, 2, 0,"x"]),
     "E7": ("E7 (septymowa)",  [ 0, 0, 1, 2, 2, 0]),
+    "C7": ("C7 (septymowa)",  [ 3, 1, 3, 2, 3,"x"]),
+    "D7": ("D7 (septymowa)",  [ 2, 1, 2, 0,"x","x"]),
+    "G7": ("G7 (septymowa)",  [ 1, 0, 0, 0, 2, 3]),
+    "e7": ("e7 (septymowa)",  [ 0, 0, 0, 0, 2, 0]),
 }
 
 
@@ -109,6 +113,10 @@ SCALES = {
     "a-moll pentatonika": ("pentatonika a-moll",        9,  PENTA_MIN),
     "e-moll pentatonika": ("pentatonika e-moll",        4,  PENTA_MIN),
     "a-moll bluesowa":    ("skala bluesowa a",          9,  BLUES),
+    "E-dur":              ("skala E-dur",               4,  MAJOR),
+    "A-dur":              ("skala A-dur",               9,  MAJOR),
+    "g-moll":             ("skala g-moll (naturalna)",   7,  MINOR_NAT),
+    "e-moll bluesowa":    ("skala bluesowa e",          4,  BLUES),
 }
 
 BOX_SPAN = 4   # okno progow ma BOX_SPAN+1 progow
@@ -184,6 +192,10 @@ CHORD_INTRO = {
     "A":  "Chord A dur to triada a, cis i e, ze strunami E i e jako basem prymowym.",
     "d":  "Chord d moll to triada d, f i a, o półton ciemniejsza od D dur.",
     "E7": "Chord E7 to E dur z dodaną małą septymą d — otwarta droga do bluesa.",
+    "C7": "Chord C7 to C dur z małą septymą b — dominant prowadzący do F dur.",
+    "D7": "Chord D7 to triada D dur z małą septymą c — dominant prowadzący do G dur.",
+    "G7": "Chord G7 zawiera f jako małą septymę — droga dominantowa do C dur.",
+    "e7": "Chord e7 to e moll z dodaną małą septymą d — najczęstszy akord bluesowy.",
 }
 SCALE_INTRO = {
     "C-dur":  "Skala C-dur (jońska) to wzór całych i półtonów bez alteracji: c d e f g a h.",
@@ -193,6 +205,10 @@ SCALE_INTRO = {
     "e-moll": "Skala e-moll naturalna pokrywa się z G-dur.",
     "a-moll pentatonika": "Pentatonika a-moll to pięć dźwięków a-moll bez IV i VII stopnia: najprostsza skala na solówki.",
     "e-moll pentatonika": "Pentatonika e-moll to ten sam wzór interwałów co a-moll, o tercję niżej.",
+    "E-dur":              "Skala E-dur ma cztery krzyżyki: fis, cis, gis i dis.",
+    "A-dur":              "Skala A-dur ma trzy krzyżyki: fis, cis i gis.",
+    "g-moll":             "Skala g-moll naturalna pokrywa się dźwiękowo z B-dur (dwa krzyżyki: fis i cis).",
+    "e-moll bluesowa":    "Skala bluesowa e to pentatonika e-moll z dodaną obniżoną kwintą (blue note).",
 }
 
 
@@ -409,7 +425,8 @@ def build_corpus(repeat):
         docs.append(scale_doc(sym))
     # dokumenty łączone (akord + skala o tej samej tonacji) — osadzenie formatu w prozie
     linked = [("C", "C-dur"), ("a", "a-moll"), ("e", "e-moll"), ("G", "G-dur"),
-              ("D", "D-dur"), ("A", "a-moll pentatonika"), ("e", "e-moll pentatonika")]
+              ("D", "D-dur"), ("A", "a-moll pentatonika"), ("e", "e-moll pentatonika"),
+              ("E", "E-dur"), ("A", "A-dur"), ("G7", "C-dur"), ("e7", "e-moll bluesowa")]
     for ch, sc in linked:
         docs.append(chord_doc(ch) + "\n\n" + scale_doc(sc))
     random.shuffle(docs)
