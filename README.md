@@ -113,7 +113,8 @@ python train.py --mode lora --task cpt \
   --micro-batch 2 --grad-accum 1 --seed 21450 \
   --out outputs/chords_cpt --log outputs/chords_cpt_log.jsonl
 #    KONTROLA: "total optimizer steps: N" MUSI byc > 0
-#    PUŁAPKA: mb8/ga4 na ~160k tokenach = ~1 krok na epokę; smoke 0.02 epoki = 0 kroków.
+#    PUŁAPKA: zbyt duży micro_batch*grad_accum przy ~0.16M tokenów = ~1 krok na epokę;
+#    mb2/ga1 => ~477 kroków/epokę; smoke 0.04 epoki = ~19 kroków.
 #    mb2/ga1 + epochs 10; val CE rosnacy = mniej epok.
 
 # 3. Benchmark etapu 1: rodzic vs CPT (bench sam wyłącza adapter przez scaling=0)
