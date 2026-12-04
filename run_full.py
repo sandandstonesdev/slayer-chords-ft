@@ -18,7 +18,9 @@ Bramki (hard fail z komunikatem):
   - cpt/sft: "total optimizer steps: N" MUSI byc > 0; sft: "init_adapter: 200 tensorow"
   - cpt: val CE trend MUSI byc malejacy (rosnacy = odpal z --epochs-cpt mniejszym)
   - eval: zbiory sft_eval_seen/unseen ZAMKNIETE — jesli bench/gen_{seen,unseen}.txt
-    juz istnieja, skrypt ODMAWIA (test palisz RAZ) chyba ze podasz --force-eval
+    juz istnieja, skrypt ODMAWIA (test palisz RAZ) chyba ze podasz --force-eval;
+    grading + bramki robi score_eval.py: format-adherence 100%,
+    exact match seen > 90% i unseen > 60% (hard fail)
   - publish: tylko z --push i po zalogowaniu HF (huggingface-cli login / HF_TOKEN)
   - base9: wymaga --base9-cmd (szablon z {repo} {parent} {merged}); bez niego etap
     konczy sie ostrzezeniem — brama odpalana recznie przed publikacja
@@ -140,8 +142,9 @@ def stage_benchrepo():
 
 
 def stage_data():
-    """build_chords: dane syntetyczne CC0 + eval ZAMKNIETY"""
-    banner("data: build_chords (CPT + SFT + eval seen/unseen + rights log + sanity)")
+    """testy konwencji + build_chords: dane syntetyczne CC0 + eval ZAMKNIETY"""
+    banner("data: tests/test_conventions.py + build_chords (CPT + SFT + eval seen/unseen + rights log + sanity)")
+    sh([sys.executable, "tests/test_conventions.py"])
     sh([sys.executable, "build_chords.py", "--seed", SEED])
     for f in ("cpt_train.jsonl", "sft_train.jsonl", "sft_eval_seen.jsonl",
               "sft_eval_unseen.jsonl", "rights_log.csv"):
@@ -232,7 +235,7 @@ def stage_bench1():
         "--ckpt", "outputs/chords_cpt/last.pt", "--name", "neutral_pl_cpt"])
     # generowanie przed/po
     gen = lambda out, ckpt: [sys.executable, "generate.py", "--prompts", "bench/prompts_cpt.txt",
-                             "--out", out, "--temp", "0", "--max-new-tokens", "160",
+                             "--out", out, "--temp", "0", "--max-new-tokens", "220",
                              "--prompts-format", "blocks", "--rep-penalty", "1.1"] + (
                                  ["--ckpt", ckpt] if ckpt else [])
     sh(gen("bench/gen_base.txt", None), tail=6)
@@ -252,56 +255,9 @@ def stage_sft():
            init_adapter="outputs/chords_cpt/last.pt", micro_batch=4)
 
 
-def _score_split(split, gen_path):
-    """Grading 1:1 z 6.2/6.3 notebooka: parse -> strukturalny exact match + bootstrap CI."""
-    sys.path.insert(0, str(ROOT))
-    import random
-    import build_chords as bc
-
-    def ground_truth(prompt):
-        pm = re.search(r"pozycj\w* (\d+)", prompt)
-        pos = int(pm.group(1)) if pm else 1
-        for sym in sorted(bc.SCALES, key=len, reverse=True):
-            if sym in prompt:
-                return ("scale", bc.parse_scale(bc.render_scale(sym, pos)))
-        for sym in bc.CHORDS:
-            if re.search(rf"\b{re.escape(sym)}\b", prompt):
-                return ("chord", bc.parse_chord(bc.render_chord(sym)))
-        return (None, None)
-
-    prompts = [json.loads(l)["prompt"]
-               for l in (ROOT / f"data/sft_eval_{split}.jsonl").read_text(encoding="utf-8").splitlines()]
-    raw = gen_path.read_text(encoding="utf-8")
-    answers = [b.split("--- RESPONSE", 1)[1].strip() for b in raw.split("=== PROMPT ")[1:]]
-    gate(len(answers) == len(prompts), f"{split}: {len(answers)} odpowiedzi vs {len(prompts)} promptow")
-    results = []
-    for p, a in zip(prompts, answers):
-        kind, gt = ground_truth(p)
-        parsed = (bc.parse_chord(bc.strip_fence(a)) if kind == "chord"
-                  else bc.parse_scale(bc.strip_fence(a)))
-        results.append({"format": parsed is not None,
-                        "exact": parsed is not None and parsed == gt})
-    n = len(results)
-    res = {"results": results,
-           "format_rate": sum(r["format"] for r in results) / n,
-           "exact_match": sum(r["exact"] for r in results) / n}
-
-    def ci_diff(a, b, n_boot=10000, seed=21450):
-        rng = random.Random(seed)
-        xa = [r["exact"] for r in a["results"]]
-        xb = [r["exact"] for r in b["results"]]
-        diffs = []
-        for _ in range(n_boot):
-            sa = [rng.choice(xa) for _ in xa]; sb = [rng.choice(xb) for _ in xb]
-            diffs.append(sum(sa) / len(sa) - sum(sb) / len(sb))
-        diffs.sort()
-        return diffs[int(0.025 * n_boot)], diffs[int(0.975 * n_boot)]
-    return res, ci_diff
-
-
 def stage_eval():
-    """TEST ZAMKNIETY raz: seen/unseen + CI + metryki do karty"""
-    banner("eval: TEST ZAMKNIETY raz (6.1-6.4) — seen/unseen + CI + liczby do karty")
+    """TEST ZAMKNIETY raz: seen/unseen + CI + bramki score_eval.py"""
+    banner("eval: TEST ZAMKNIETY raz (6.1-6.4) — seen/unseen + CI + bramki score_eval.py")
     for split in ("seen", "unseen"):
         gp = ROOT / f"bench/gen_{split}.txt"
         if gp.exists() and not ARGS.force_eval:
@@ -315,33 +271,13 @@ def stage_eval():
         print(split, len(prompts), "prompty ->", f"bench/prompts_eval_{split}.txt")
         sh([sys.executable, "generate.py", "--prompts", f"bench/prompts_eval_{split}.txt",
             "--out", f"bench/gen_{split}.txt", "--ckpt", "outputs/chords_sft/last.pt",
-            "--temp", "0", "--max-new-tokens", "200",
+            "--temp", "0", "--max-new-tokens", "220",
             "--prompts-format", "blocks", "--rep-penalty", "1.1"], tail=3)
-    seen, unseen = None, None
-    lo = hi = None
-    if not ARGS.dry_run:
-        seen, (lo, hi) = _score_split("seen", ROOT / "bench/gen_seen.txt")
-        unseen, _ = _score_split("unseen", ROOT / "bench/gen_unseen.txt")
-        d = seen["exact_match"] - unseen["exact_match"]
-        pl = lambda x: f"{x:.2f}".replace(".", ",")
-        metrics = {"seen": {"format_rate": seen["format_rate"], "exact_match": seen["exact_match"],
-                           "n": len(seen["results"])},
-                  "unseen": {"format_rate": unseen["format_rate"], "exact_match": unseen["exact_match"],
-                             "n": len(unseen["results"])},
-                  "diff": d, "ci95": [lo, hi],
-                  "card": {"seen_exact": pl(seen["exact_match"]),
-                           "unseen_exact": pl(unseen["exact_match"]),
-                           "diff": pl(d), "ci95": [f"{lo:+.0%}", f"{hi:+.0%}"]}}
-        (ROOT / "bench/full_metrics.json").write_text(
-            json.dumps(metrics, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"SEEN  : format {seen['format_rate']:.0%} | exact {seen['exact_match']:.0%} "
-              f"(n={len(seen['results'])})")
-        print(f"UNSEEN: format {unseen['format_rate']:.0%} | exact {unseen['exact_match']:.0%} "
-              f"(n={len(unseen['results'])})")
-        print(f"roznica seen-unseen: {d:+.0%} (95% CI: [{lo:+.0%}, {hi:+.0%}])")
-        print(f"liczby do karty (PRZECINEK dziesietny): seen {pl(seen['exact_match'])} | "
-              f"unseen {pl(unseen['exact_match'])} | roznica {pl(d)}")
-        print("zapisane: bench/full_metrics.json")
+    # grading + CI + bramki (format 100%, seen > 90%, unseen > 60%) + liczby do karty:
+    # score_eval.py — ten sam skrypt co w recznym flow (zapisuje bench/full_metrics.json)
+    sh([sys.executable, "score_eval.py"])
+    if ARGS.dry_run:
+        print("dry-run: bramki eval sprawdzi score_eval.py (format 100% | seen > 90% | unseen > 60%)")
 
 
 def stage_merge():

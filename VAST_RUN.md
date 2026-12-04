@@ -57,11 +57,11 @@ Flagi: `--epochs-cpt 10`, `--epochs-sft 3`, `--force-retrain` (przelicz mimo che
 |---|---|---|---|
 | `setup` | checki projektu + CUDA | < 1 min | pliki silnika + payload lora_rank w train.py |
 | `benchrepo` | klon `benchmarks-fabryka-ai` | ~1 min | repo istnieje (dostęp do prywatnego = SSH/token) |
-| `data` | `build_chords.py` (dane CC0 + eval zamknięty + rights log) | ~1 min | sanity/dekontaminacja generatora |
-| `cpt` | prepare + CPT `--epochs 10` | ~10 min | `total optimizer steps > 0`; **val CE malejący** |
+| `data` | `tests/test_conventions.py` + `build_chords.py` (dane CC0 + eval zamknięty + rights log) | ~1 min | testy konwencji + sanity/dekontaminacja generatora |
+| `cpt` | prepare + CPT `--epochs 10` | ~12 min | `total optimizer steps > 0`; **val CE malejący** |
 | `bench1` | held-out PPL + neutral-PL + generowanie przed/po | ~5 min | kryterium delta CE < +0.05 (neutral, czytasz z tabeli) |
 | `sft` | prepare + SFT `--epochs 3`, init z `chords_cpt` | ~3 min | `init_adapter: 200 tensorów` + steps > 0 |
-| `eval` | **test ZAMKNIĘTY raz** + grading + CI + metryki | ~5 min | gdy `bench/gen_*.txt` istnieją → odmowa (bez `--force-eval`) |
+| `eval` | **test ZAMKNIĘTY raz** + grading + CI + metryki (`score_eval.py`) | ~5 min | bramki `score_eval.py`: format 100% + seen > 90% + unseen > 60% (hard fail); `gen_*.txt` istnieją → odmowa (bez `--force-eval`) |
 | `merge` | `merge_adapter.py` → `chords_sft_merged.pt` | ~5-20 min | plik merged istnieje |
 | `neutral` | neutral-PL na MERGED | ~2 min | delta CE < +0.05 (czytasz z tabeli bench) |
 | `base9` | suite 9 benchmarków: parent vs merged | ~5-20 min | bez `--base9-cmd`: ostrzeżenie (brama ręcznie) |
