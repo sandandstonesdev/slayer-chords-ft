@@ -196,7 +196,7 @@ python merge_adapter.py --adapter outputs/chords_sft/last.pt --out outputs/chord
 
 ## Prawa
 
-Korpus 100% syntetyczny: wzorce skal, składy akordów i strojenie to **fakty muzyczne** — nie podlegają prawu autorskiemu; generator własny, deterministyczny (`--seed 21450`). Publikacja datasetu i modelu: **CC0** (jeden wiersz w `data/rights_log.csv`). Baza Slayer1B-1.10: Apache-2.0 (atrybucja w karcie modelu).
+Kod tego repozytorium: **MIT** (plik `LICENSE`). Korpus 100% syntetyczny: wzorce skal, składy akordów i strojenie to **fakty muzyczne** — nie podlegają prawu autorskiemu; generator własny, deterministyczny (`--seed 21450`). Publikacja datasetu i modelu: **CC0** (jeden wiersz w `data/rights_log.csv`). Baza Slayer1B-1.10: Apache-2.0 (atrybucja w karcie modelu).
 
 ## Publikacja (HF)
 
