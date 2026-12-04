@@ -1,11 +1,14 @@
 """Zbuduj korpus CPT i pary SFT dla case'u "akordy i skale" (diagramy ASCII).
 
 100% danych syntetycznych (generator lokalny, seed) -> CC0 (fakty muzyczne,
-praca własna). Format 1:1 z obrazkami referencyjnymi:
-  - akordy: pionowe diagramy ASCII (struny e,B,G,D,A,E od góry, x/0/prog),
-    notacja PL (h = B);
-  - skale: format "pozycja" (okno 4 progów, komórka stałej szerokości 6 znaków,
-    pryma w nawiasie (n), pozycja 1 = okno z prymą na strunie E);
+praca własna). Format 1:1 z obrazkami referencyjnymi — JEDNA tabela dla akordów
+i skal (okno ZAWSZE 4 progów, puste kolumny zostają, komórka 6 znaków, kolumny
+po |; struny e,B,G,D,A,E od góry):
+  - akordy: nagłówek "sym (na gryfie, progi lo-hi)", okno od progu 0 (chwyt
+    sięgający wyżej, np. h, przesuwa okno: progi 1-4); 0 = struna otwarta,
+    PUSTY WIERSZ = struna niegrana (dawniej "x"); notacja PL (h = B);
+  - skale: format "pozycja" (nagłówek "sym (pozycja n)", pryma w nawiasie (n),
+    pozycja 1 = okno z prymą na strunie E);
   - wszystkie diagramy w blokach ```text (fence/strip_fence).
 
 Wyjscie (JSONL, KONTRAKT slayer-chords-ft: split robi prepare_data.py --val-frac!):
@@ -52,11 +55,28 @@ CHORDS = {
 }
 
 
+CHORD_SPAN = 3   # okno progow akordu ma CHORD_SPAN+1 progow (jak skala: zawsze 4)
+
+
 def render_chord(sym: str) -> str:
+    """Tabela 1:1 ze skala: okno 4 progow, komorka 6 znakow, kolumny po |.
+
+    Okno startuje od progu 0; chwyt siegajacy wyzej (np. h, prog 4) przesuwa
+    okno tak, by najwyzszy prog sie zmiescil (h -> "progi 1-4").
+    Struna niegrana ("x") = pusty wiersz (same kreski).
+    """
     frets = CHORDS[sym][1]
-    lines = [sym]
+    hi = max(f for f in frets if f != "x")
+    lo = 0 if hi <= CHORD_SPAN else hi - CHORD_SPAN
+    lines = [f"{sym} (na gryfie, progi {lo}-{lo + CHORD_SPAN})"]
     for s, f in zip(STRUNY, frets):
-        lines.append(f"{s}|-{f}-")
+        cells = []
+        for c in range(lo, lo + CHORD_SPAN + 1):
+            if isinstance(f, int) and f == c:
+                cells.append(f"{str(f):-^6}")   # format string jak w skalach (lab -> :-^6)
+            else:
+                cells.append("-" * 6)
+        lines.append(f"{s}|" + "|".join(cells) + "|")
     return "\n".join(lines)
 
 
@@ -101,22 +121,21 @@ def scale_positions(sym: str):
 
 
 def render_scale(sym: str, pos: int = 1) -> str:
+    """Tabela: okno ZAWSZE 4 progow — kolumny bez dzwiekow zostaja (puste)."""
     _, root_pc, ivs = SCALES[sym]
     pcs = {(root_pc + i) % 12 for i in ivs}
     start = scale_positions(sym)[pos - 1]
-    box = range(start, start + BOX_SPAN + 1)
-    cols = [f for f in box if any((PITCH_STRUNY[s] + f) % 12 in pcs for s in STRUNY)]
     lines = [f"{sym} (pozycja {pos})"]
     for s in STRUNY:
         cells = []
-        for f in cols:
+        for f in range(start, start + BOX_SPAN + 1):
             pc = (PITCH_STRUNY[s] + f) % 12
             if pc not in pcs:
                 cells.append("-" * 6)
             else:
                 lab = f"({f})" if pc == root_pc else str(f)
                 cells.append(f"{lab:-^6}")
-        lines.append(f"{s}|" + "".join(cells) + "|")
+        lines.append(f"{s}|" + "|".join(cells) + "|")
     return "\n".join(lines)
 
 
@@ -172,7 +191,7 @@ def chord_doc(sym: str) -> str:
     full = CHORDS[sym][0]
     return (f"Chwyt {full} na gitarze.\n{CHORD_INTRO[sym]}\n\n"
             f"Diagram chwytu {sym}:\n\n{fence(render_chord(sym))}\n\n"
-            f"W zapisie tym struny czytamy od góry: e, B, G, D, A, E. Znak x oznacza strunę niegraną, 0 — strunę otwartą, cyfry — numery progów.")
+            f"W zapisie tym struny czytamy od góry: e, B, G, D, A, E. Pusty wiersz oznacza strunę niegraną, 0 — strunę otwartą, cyfry — numery progów.")
 
 
 def scale_doc(sym: str) -> str:
@@ -188,22 +207,47 @@ def scale_doc(sym: str) -> str:
 # ---------------------------------------------------------------------------
 # 4. Parser ASCII -> struktura (eval programowy; round-trip w sanity)
 # ---------------------------------------------------------------------------
-CHORD_LINE = re.compile(r"^([eBGDAE])\|-(x|\d{1,2})-$")
+CHORD_HDR  = re.compile(r"^(.+?) \(na gryfie, progi (\d+)-(\d+)\)$")
+CHORD_LINE = re.compile(r"^([eBGDAE])\|(.+)\|$")   # wiersz tabeli: s|komorka|komorka|...|
 SCALE_HDR  = re.compile(r"^(.+?) \(pozycja (\d+)\)$")
-SCALE_LINE = re.compile(r"^([eBGDAE])\|([-\d()]+)\|$")
+SCALE_LINE = re.compile(r"^([eBGDAE])\|(.+)\|$")   # wiersz tabeli konczy sie "|" (naglowek konczy sie ")")
+
+
+def _cells(row: str, n: int):
+    """Komorki tabeli (n komorek po 6 znakow, rozdzielone |) albo None."""
+    cells = row.split("|")
+    if len(cells) != n or any(len(c) != 6 for c in cells):
+        return None
+    return cells
 
 
 def parse_chord(block: str):
+    """Tabela akordu -> lista progow jak w CHORDS (pusty wiersz = struna niegrana)."""
     lines = [l for l in block.strip().splitlines() if l.strip()]
-    if len(lines) != 7 or lines[0] not in CHORDS:
+    if len(lines) != 7:
+        return None
+    hm = CHORD_HDR.match(lines[0].strip())
+    if not hm or hm.group(1) not in CHORDS:
         return None
     frets = []
     for l in lines[1:]:
         m = CHORD_LINE.match(l.strip())
         if not m or STRUNY[len(frets)] != m.group(1):
             return None
-        f = m.group(2)
-        frets.append("x" if f == "x" else int(f))
+        cells = _cells(m.group(2), CHORD_SPAN + 1)
+        if cells is None:
+            return None
+        vals = []
+        for c in cells:
+            core = c.replace("-", "")
+            if core == "":
+                continue
+            if not core.isdigit():
+                return None
+            vals.append(int(core))
+        if len(vals) > 1:          # na strunie granie jest co najwyzej 1 prog/0
+            return None
+        frets.append(vals[0] if vals else "x")
     return frets
 
 
@@ -220,12 +264,12 @@ def parse_scale(block: str):
         m = SCALE_LINE.match(l.strip())
         if not m or STRUNY[idx] != m.group(1):
             return None
-        row = m.group(2)
-        if len(row) % 6 != 0 or not (1 <= len(row) // 6 <= 4):
+        cells = _cells(m.group(2), BOX_SPAN + 1)
+        if cells is None:
             return None
         notes = {}
-        for i in range(0, len(row), 6):
-            core = row[i:i+6].replace("-", "")
+        for c in cells:
+            core = c.replace("-", "")
             if core == "":
                 continue
             m2 = re.fullmatch(r"\((\d{1,2})\)|(\d{1,2})", core)
@@ -293,14 +337,18 @@ def build_sft_scales(n_per_pos=2, max_pos=3):
 # ---------------------------------------------------------------------------
 def sanity_roundtrip():
     for sym, (_, frets) in CHORDS.items():
-        assert parse_chord(render_chord(sym)) == frets, f"round-trip akord {sym}"
+        rendered = render_chord(sym)
+        got = parse_chord(rendered)
+        assert got == frets, (f"round-trip akord {sym}: parse={got!r} != slownik={frets!r}\n"
+                              f"render={rendered!r}")
     for sym in SCALES:
         _, root_pc, ivs = SCALES[sym]
         pcs = {(root_pc + i) % 12 for i in ivs}
         for p in range(1, len(scale_positions(sym)) + 1):
-            parsed = parse_scale(render_scale(sym, p))
+            rendered = render_scale(sym, p)
+            parsed = parse_scale(rendered)
             assert parsed is not None and parsed["pos"] == p and parsed["name"] == sym, \
-                f"round-trip skala {sym} poz. {p}"
+                f"round-trip skala {sym} poz. {p}: parse={parsed!r}\nrender={rendered!r}"
             for s, notes in parsed["notes"].items():
                 for f, is_root in notes.items():
                     assert (PITCH_STRUNY[s] + f) % 12 in pcs, f"halucynacja: {sym}/{s}/{f}"

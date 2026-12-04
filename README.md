@@ -4,17 +4,26 @@ Dedykowana, samodzielna wersia projektu `slayer-chords-ft` dla case'u **akordów
 
 ## Format (kanon 1:1 z obrazkami)
 
-- **Akordy**: pionowy diagram, struny `e,B,G,D,A,E` od góry, `x` = struna niegrana, `0` = otwarta, cyfra = próg; notacja **PL** (`h` = B, małe litery = moll):
+- **Akordy**: ta sama tabela co skale — okno **zawsze 4 progów** od progu 0 (chwyt sięgający wyżej, np. `h`, przesuwa okno: progi 1-4), komórka 6 znaków, kolumny po `|`; struny `e,B,G,D,A,E` od góry, `0` = struna otwarta, **pusty wiersz = struna niegrana**; notacja **PL** (`h` = B, małe litery = moll):
   ```text
-  C
-  e|-0-
-  B|-1-
-  G|-0-
-  D|-2-
-  A|-3-
-  E|-x-
+  C (na gryfie, progi 0-3)
+  e|--0---|------|------|------|
+  B|------|--1---|------|------|
+  G|--0---|------|------|------|
+  D|------|------|--2---|------|
+  A|------|------|------|--3---|
+  E|------|------|------|------|
   ```
-- **Skale**: format **pozycja** — okno 4 progów, kolumny = progi okna z dźwiękiem, komórka stałej szerokości 6 znaków, pryma w nawiasie `(n)`; **pozycja 1 = okno z prymą na strunie E** (pentatonika a-moll poz. 1 = progi 5-8), dalej rosnąco z zawijaniem.
+- **Skale**: format **pozycja** — okno **zawsze 4 progów** (puste kolumny progów zostają), komórka stałej szerokości 6 znaków, pryma w nawiasie `(n)`; **pozycja 1 = okno z prymą na strunie E** (pentatonika a-moll poz. 1 = progi 5-8), dalej rosnąco z zawijaniem:
+  ```text
+  a-moll pentatonika (pozycja 1)
+  e|-(5)--|------|------|--8---|
+  B|--5---|------|------|--8---|
+  G|--5---|------|--7---|------|
+  D|--5---|------|-(7)--|------|
+  A|--5---|------|--7---|------|
+  E|-(5)--|------|------|--8---|
+  ```
 - Wszystkie diagramy w blokach ` ```text ` (`fence()`/`strip_fence()` z `build_chords.py`).
 
 **Seen/unseen** (test generalizacji formatu, nie zapamiętywania par): unseen akordy `h`, `a7`; unseen skale `d-moll`, `a-moll bluesowa` — zero wystąpień w CPT i SFT-train (weryfikacja po MARKERACH, nie po literach). Zbiory eval są ZAMKNIĘTE, użyte raz.
@@ -45,6 +54,8 @@ slayer-chords-ft/
   pipeline_chords_smoke.ipynb  smoke E2E: krótki CPT+SFT, benche własne, demo generowania
   pipeline_chords_full.ipynb   full FLOW (poglądowy): eval RAZ, merge, brama base9, publikacja HF
   run_full.py           sterownik pełnego runu na vast.ai (etapy, bramki, resume, --push)
+  score_eval.py         grading eval seen/unseen + bootstrap CI + bramki (format 100%,
+                        seen >90%, unseen >60%) -> bench/full_metrics.json (liczby do karty)
   VAST_RUN.md           dokumentacja toru vast.ai (instancja, etapy, czerwone linie)
   tests/test_conventions.py   offline testy konwencji (bez GPU)
   bench/prompts_chords.txt    przykladowe prompty (bloki ===)
@@ -93,7 +104,7 @@ python train.py --mode lora --task sft \
 # 5. Generowanie: prompty wielolinijkowe => --prompts-format blocks (separator: linia ===)
 python generate.py --prompts bench/prompts_chords.txt \
   --ckpt outputs/chords_sft/last.pt --out bench/gen_sft.txt \
-  --temp 0 --max-new-tokens 200 --prompts-format blocks --rep-penalty 1.1
+  --temp 0 --max-new-tokens 220 --prompts-format blocks --rep-penalty 1.1
 #    wyjscie: bloki "=== PROMPT n\n{prompt}\n--- RESPONSE\n{tekst}"
 
 # 6. Eval programowy (serce case'u): parser z build_chords.py
@@ -124,8 +135,9 @@ for split in ("seen", "unseen"):
         ok.append(parsed is not None and parsed == gt)
     print(f"{split}: format+exact {sum(ok)}/{len(ok)} = {sum(ok)/len(ok):.0%}")
 PY
-#    (zestaw pelny: bootstrap CI per-item; automatycznie robi to etap eval w run_full.py,
-#     zapisujac bench/full_metrics.json — liczby do karty z PRZECINKIEM dziesietnym)
+#    (zestaw pelny z CI robi to score_eval.py — recznie albo przez etap eval w run_full.py;
+#     zapisuje bench/full_metrics.json — liczby do karty z PRZECINKIEM dziesietnym,
+#     bramki: format-adherence 100%, exact seen >90%, unseen >60%)
 
 # 7. Merge (opcjonalnie; do servingu/publikacji)
 python merge_adapter.py --adapter outputs/chords_sft/last.pt --out outputs/chords_sft_merged.pt
@@ -142,7 +154,7 @@ python merge_adapter.py --adapter outputs/chords_sft/last.pt --out outputs/chord
 - **Dekontaminacja po MARKERACH** (`Diagram chwytu h:`, `akord a7`...), nie po literach — litera `h` w prozie teoretycznej jest celowa (uczy notacji PL).
 - Zbiory `sft_eval_*.jsonl` **ZAMKNIĘTE** — użyte raz, na końcu; wynik (trafność + CI) do karty modelu. `run_full.py` pilnuje tego bramką (odmawia przy istniejących `bench/gen_*.txt`).
 - **Brama base9** (pełny tor): benchmarki Slayera z repo `benchmarks-fabryka-ai` — parent vs merged, regresja >2% = stop. Konwencje Fabryki: przecinki dziesiętne w kartach; LICZBY.json tylko przez skrypt (float-noise).
-- Na vast.ai: tor opisuje `VAST_RUN.md` (RTX 4090 wystarczy, LoRA ~10 GB VRAM, destroy po pobraniu); runem steruje `run_full.py` (bramki: steps > 0, val CE malejący, `init_adapter: 200 tensorów`, eval RAZ); cały obieg to ułamek dolara.
+- Na vast.ai: tor opisuje `VAST_RUN.md` (RTX 4090 wystarczy, LoRA ~10 GB VRAM, destroy po pobraniu); runem steruje `run_full.py` (bramki: steps > 0, val CE malejący, `init_adapter: 200 tensorów`, eval RAZ, `score_eval.py`: format 100% / seen >90% / unseen >60%); cały obieg to ułamek dolara.
 
 ## Atrybucja
 
