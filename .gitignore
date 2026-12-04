@@ -22,3 +22,12 @@ bench/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Sekrety / dane dostepowe (nigdy w repo)
+.env
+.env.*
+*.key
+*.pem
+
+# Jupyter
+.ipynb_checkpoints/
