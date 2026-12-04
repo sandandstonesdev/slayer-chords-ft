@@ -74,7 +74,10 @@ def sh(cmd, check=True, tail=None, echo=True):
         print("$", " ".join(cmd), flush=True)
     if ARGS.dry_run:
         return ""
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    # UTF-8 jawne: dzieci drukuja UTF-8 (patrz build_chords.py), a domyslne
+    # dekodowanie subprocess na Windows to locale (cp1250) — mogloby sie robic mojibake
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
     out = (r.stdout or "") + (r.stderr or "")
     if tail and out:
         lines = out.splitlines()
@@ -135,7 +138,7 @@ def stage_benchrepo():
         print("$ git clone https://github.com/{}.git {}".format(BENCH_REPO, BENCH_DIR))
         return
     r = subprocess.run(["git", "clone", f"https://github.com/{BENCH_REPO}.git", str(BENCH_DIR)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(r.stdout or r.stderr)
     gate(BENCH_DIR.exists(),
          f"klon {BENCH_REPO} nieudany — sprawdz dostep (prywatne repo: SSH/token na instancji)")

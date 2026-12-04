@@ -120,7 +120,7 @@ def main():
 
     out = Path("bench/results.jsonl")
     out.parent.mkdir(exist_ok=True)
-    with out.open("a") as f:
+    with out.open("a", encoding="utf-8") as f:
         f.write(json.dumps({"task": args.task, "val": args.val, "ckpt": args.ckpt,
                             "name": args.name, "base_ce": base_ce, "run_ce": run_ce,
                             "base_ppl": base_ppl, "run_ppl": run_ppl,

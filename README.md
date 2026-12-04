@@ -2,6 +2,28 @@
 
 Dedykowana, samodzielna wersia projektu `slayer-chords-ft` dla case'u **akordów i skal**: Slayer1B-1.10 uczy się odpowiadać na pytania o akordy i skale **diagramami ASCII**, dokładnie w formacie z obrazków referencyjnych. 100% danych syntetycznych (generator lokalny, seed) → **CC0**; eval **programowy** (parser ASCII → strukturalny exact match), nie ocena „na oko".
 
+## Szybki start (Windows i Linux)
+
+```bash
+git clone <repo-url> && cd slayer-chords-ft
+
+# srodowisko (Python >= 3.10)
+python -m venv .venv
+source .venv/bin/activate      # Linux (bash)
+# .venv\Scripts\activate       # Windows (PowerShell)
+
+pip install -r requirements.txt
+
+# sanity bez GPU (identycznie na obu systemach):
+python tests/test_conventions.py
+python build_chords.py          # -> data/*.jsonl, deterministycznie (seed 21450)
+```
+
+Skrypty drukuja po polsku w UTF-8 rowniez na Windows (jawne `encoding="utf-8"`
+w plikach i `sys.stdout.reconfigure` w generatorze) — bez `PYTHONUTF8=1`.
+Trening wymaga CUDA; na Windows pip instaluje torch CPU (smoke po UTC tylko),
+pelny tor na GPU vast.ai opisuje `VAST_RUN.md`.
+
 ## Format (kanon 1:1 z obrazkami)
 
 - **Akordy**: ta sama tabela co skale — okno **zawsze 4 progów** od progu 0 (chwyt sięgający wyżej, np. `h`, przesuwa okno: progi 1-4), komórka 6 znaków, kolumny po `|`; struny `e,B,G,D,A,E` od góry, `0` = struna otwarta, **pusty wiersz = struna niegrana**; notacja **PL** (`h` = B, małe litery = moll):

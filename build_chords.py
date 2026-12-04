@@ -30,7 +30,15 @@ import csv
 import json
 import random
 import re
+import sys
 from pathlib import Path
+
+# Windows: przy przekierowanym stdout (pipe/plik) Python uzywa kodowania
+# lokalnego (cp1250/cp1252) i drukowanie ogonkow pada na UnicodeEncodeError;
+# wymuszamy UTF-8. Na Linux (stdout juz UTF-8) to no-op.
+for _s in (sys.stdout, sys.stderr):
+    if _s and hasattr(_s, "reconfigure") and (_s.encoding or "").lower() not in ("utf-8", "utf8"):
+        _s.reconfigure(encoding="utf-8")
 
 # ---------------------------------------------------------------------------
 # 1. Struny i akordy (kolejność JAK NA OBRAZKU: e,B,G,D,A,E od góry)

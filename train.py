@@ -155,7 +155,7 @@ def main():
     warmup = max(1, int(total_steps * args.warmup_frac))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    logf = open(args.log, "a") if args.log else None
+    logf = open(args.log, "a", encoding="utf-8") if args.log else None
 
     def eval_ce():
         model.eval()

@@ -29,5 +29,9 @@ Thumbs.db
 *.key
 *.pem
 
+# Srodowiska wirtualne
+.venv/
+venv/
+
 # Jupyter
 .ipynb_checkpoints/
