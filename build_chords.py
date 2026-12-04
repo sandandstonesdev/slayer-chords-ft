@@ -2,10 +2,11 @@
 
 100% danych syntetycznych (generator lokalny, seed) -> CC0 (fakty muzyczne,
 praca własna). Format 1:1 z obrazkami referencyjnymi — JEDNA tabela dla akordów
-i skal (okno ZAWSZE 4 progów, puste kolumny zostają, komórka 6 znaków, kolumny
+i skal (okno ZAWSZE 5 progów, puste kolumny zostają, komórka 6 znaków, kolumny
 po |; struny e,B,G,D,A,E od góry):
   - akordy: nagłówek "sym (na gryfie, progi lo-hi)", okno od progu 0 (chwyt
-    sięgający wyżej, np. h, przesuwa okno: progi 1-4); 0 = struna otwarta,
+    sięgający ponad okno przesuwa je; przy obecnych 12 chwytach wszystkie
+    mieszczą się w progach 0-4); 0 = struna otwarta,
     PUSTY WIERSZ = struna niegrana (dawniej "x"); notacja PL (h = B);
   - skale: format "pozycja" (nagłówek "sym (pozycja n)", pryma w nawiasie (n),
     pozycja 1 = okno z prymą na strunie E);
@@ -63,15 +64,15 @@ CHORDS = {
 }
 
 
-CHORD_SPAN = 3   # okno progow akordu ma CHORD_SPAN+1 progow (jak skala: zawsze 4)
+CHORD_SPAN = 4   # okno progow akordu ma CHORD_SPAN+1 progow (jak skala: zawsze 5)
 
 
 def render_chord(sym: str) -> str:
-    """Tabela 1:1 ze skala: okno 4 progow, komorka 6 znakow, kolumny po |.
+    """Tabela 1:1 ze skala: okno 5 progow, komorka 6 znakow, kolumny po |.
 
-    Okno startuje od progu 0; chwyt siegajacy wyzej (np. h, prog 4) przesuwa
-    okno tak, by najwyzszy prog sie zmiescil (h -> "progi 1-4").
-    Struna niegrana ("x") = pusty wiersz (same kreski).
+    Okno startuje od progu 0; chwyt siegajacy ponad okno przesuwa je tak, by
+    najwyzszy prog sie zmiescil (przy CHORD_SPAN=4 wszystkie chwyty mieszcza
+    sie w progach 0-4). Struna niegrana ("x") = pusty wiersz (same kreski).
     """
     frets = CHORDS[sym][1]
     hi = max(f for f in frets if f != "x")
@@ -110,7 +111,7 @@ SCALES = {
     "a-moll bluesowa":    ("skala bluesowa a",          9,  BLUES),
 }
 
-BOX_SPAN = 3   # okno progow ma BOX_SPAN+1 progow
+BOX_SPAN = 4   # okno progow ma BOX_SPAN+1 progow
 
 
 def scale_positions(sym: str):
@@ -129,7 +130,7 @@ def scale_positions(sym: str):
 
 
 def render_scale(sym: str, pos: int = 1) -> str:
-    """Tabela: okno ZAWSZE 4 progow — kolumny bez dzwiekow zostaja (puste)."""
+    """Tabela: okno ZAWSZE 5 progow — kolumny bez dzwiekow zostaja (puste)."""
     _, root_pc, ivs = SCALES[sym]
     pcs = {(root_pc + i) % 12 for i in ivs}
     start = scale_positions(sym)[pos - 1]

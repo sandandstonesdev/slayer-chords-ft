@@ -30,25 +30,25 @@ pelny tor na GPU vast.ai opisuje `VAST_RUN.md`.
 
 ## Format (kanon 1:1 z obrazkami)
 
-- **Akordy**: ta sama tabela co skale — okno **zawsze 4 progów** od progu 0 (chwyt sięgający wyżej, np. `h`, przesuwa okno: progi 1-4), komórka 6 znaków, kolumny po `|`; struny `e,B,G,D,A,E` od góry, `0` = struna otwarta, **pusty wiersz = struna niegrana**; notacja **PL** (`h` = B, małe litery = moll):
+- **Akordy**: ta sama tabela co skale — okno **zawsze 5 progów** od progu 0 (chwyt sięgający ponad okno przesuwa je; przy obecnych 12 chwytach wszystkie mieszczą się w progach 0-4), komórka 6 znaków, kolumny po `|`; struny `e,B,G,D,A,E` od góry, `0` = struna otwarta, **pusty wiersz = struna niegrana**; notacja **PL** (`h` = B, małe litery = moll):
   ```text
-  C (na gryfie, progi 0-3)
-  e|--0---|------|------|------|
-  B|------|--1---|------|------|
-  G|--0---|------|------|------|
-  D|------|------|--2---|------|
-  A|------|------|------|--3---|
-  E|------|------|------|------|
+  C (na gryfie, progi 0-4)
+  e|--0---|------|------|------|------|
+  B|------|--1---|------|------|------|
+  G|--0---|------|------|------|------|
+  D|------|------|--2---|------|------|
+  A|------|------|------|--3---|------|
+  E|------|------|------|------|------|
   ```
-- **Skale**: format **pozycja** — okno **zawsze 4 progów** (puste kolumny progów zostają), komórka stałej szerokości 6 znaków, pryma w nawiasie `(n)`; **pozycja 1 = okno z prymą na strunie E** (pentatonika a-moll poz. 1 = progi 5-8), dalej rosnąco z zawijaniem:
+- **Skale**: format **pozycja** — okno **zawsze 5 progów** (puste kolumny progów zostają), komórka stałej szerokości 6 znaków, pryma w nawiasie `(n)`; **pozycja 1 = okno z prymą na strunie E** (pentatonika a-moll poz. 1 = progi 5-9), dalej rosnąco z zawijaniem:
   ```text
   a-moll pentatonika (pozycja 1)
-  e|-(5)--|------|------|--8---|
-  B|--5---|------|------|--8---|
-  G|--5---|------|--7---|------|
-  D|--5---|------|-(7)--|------|
-  A|--5---|------|--7---|------|
-  E|-(5)--|------|------|--8---|
+  e|-(5)--|------|------|--8---|------|
+  B|--5---|------|------|--8---|------|
+  G|--5---|------|--7---|------|--9---|
+  D|--5---|------|-(7)--|------|------|
+  A|--5---|------|--7---|------|------|
+  E|-(5)--|------|------|--8---|------|
   ```
 - Wszystkie diagramy w blokach ` ```text ` (`fence()`/`strip_fence()` z `build_chords.py`).
 
@@ -113,8 +113,9 @@ python train.py --mode lora --task cpt \
   --micro-batch 2 --grad-accum 1 --seed 21450 \
   --out outputs/chords_cpt --log outputs/chords_cpt_log.jsonl
 #    KONTROLA: "total optimizer steps: N" MUSI byc > 0
-#    PUŁAPKA: zbyt duży micro_batch*grad_accum przy ~0.16M tokenów = ~1 krok na epokę;
-#    mb2/ga1 => ~477 kroków/epokę; smoke 0.04 epoki = ~19 kroków.
+#    PUŁAPKA: zbyt duży micro_batch*grad_accum przy ~0.69M tokenów (realny tokenizer
+#    v6; szac. słowny z build_chords ~0.16M) = ~1 krok na epokę;
+#    mb2/ga1 => ~603 kroków/epokę; smoke 0.04 epoki = ~24 kroki.
 #    mb2/ga1 + epochs 10; val CE rosnacy = mniej epok.
 
 # 3. Benchmark etapu 1: rodzic vs CPT (bench sam wyłącza adapter przez scaling=0)
