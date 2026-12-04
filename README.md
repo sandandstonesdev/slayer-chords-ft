@@ -17,6 +17,10 @@ pip install -r requirements.txt
 # sanity bez GPU (identycznie na obu systemach):
 python tests/test_conventions.py
 python build_chords.py          # -> data/*.jsonl, deterministycznie (seed 21450)
+
+# smoke E2E (minuty; lokalnie z GPU albo na vast — 1:1 z notebookiem smoke):
+python run_smoke.py --dry-run   # podglad komend, nic nie uruchamia
+python run_smoke.py             # setup -> data -> cpt -> bench1 -> sft -> demo
 ```
 
 Skrypty drukuja po polsku w UTF-8 rowniez na Windows (jawne `encoding="utf-8"`
@@ -54,9 +58,10 @@ pelny tor na GPU vast.ai opisuje `VAST_RUN.md`.
 
 | Tor | Plik | Kiedy |
 |---|---|---|
-| Smoke (sanity, minuty, benche własne) | `pipeline_chords_smoke.ipynb` | przed każdym pełnym runem |
-| Full (poglądowy: CPT → SFT → eval RAZ → merge → base9 → HF) | `pipeline_chords_full.ipynb` | czytasz, by rozumieć etapy |
-| Full na vast.ai (sterownik: etapy + bramki + resume) | `python run_full.py` | właściwy pełny run |
+| Smoke (sanity, minuty, benche własne) — lokalnie i vast | `python run_smoke.py` | przed każdym pełnym runem |
+| Full (sterownik: etapy + bramki + resume) — lokalnie z GPU i vast | `python run_full.py` | właściwy pełny run |
+| Smoke (notebook, poglądowy) | `notebooks/pipeline_chords_smoke.ipynb` | czytasz, by rozumieć etapy |
+| Full (notebook, poglądowy) | `notebooks/pipeline_chords_full.ipynb` | czytasz, by rozumieć etapy |
 | Dokumentacja toru vast (instancja, etapy, czerwone linie) | `VAST_RUN.md` | przed wynajmem instancji |
 
 ## Struktura
@@ -73,9 +78,11 @@ slayer-chords-ft/
   lora.py               natywne LoRA (A/B fp32, scaling=alpha/rank) — 1:1 z slayer-chords-ft
   slayer_common.py      loader 1.10 step-21450 (SHA-pinned) + tokenizer v6 — 1:1 z slayer-chords-ft
   sampling.py           sign-aware repetition penalty — 1:1 z slayer-chords-ft
-  pipeline_chords_smoke.ipynb  smoke E2E: krótki CPT+SFT, benche własne, demo generowania
-  pipeline_chords_full.ipynb   full FLOW (poglądowy): eval RAZ, merge, brama base9, publikacja HF
-  run_full.py           sterownik pełnego runu na vast.ai (etapy, bramki, resume, --push)
+  run_smoke.py           sterownik smoke (lokalnie/vast): kazde ogniwo w minuty,
+                        NIE dotyka zbiorow zamknietych eval
+  run_full.py           sterownik pelnego runu (lokalnie z GPU/vast): etapy, bramki, resume, --push
+  notebooks/pipeline_chords_smoke.ipynb  smoke E2E (poglądowy): krótki CPT+SFT, benche własne, demo
+  notebooks/pipeline_chords_full.ipynb   full FLOW (poglądowy): eval RAZ, merge, brama base9, HF
   score_eval.py         grading eval seen/unseen + bootstrap CI + bramki (format 100%,
                         seen >90%, unseen >60%) -> bench/full_metrics.json (liczby do karty)
   VAST_RUN.md           dokumentacja toru vast.ai (instancja, etapy, czerwone linie)
@@ -87,8 +94,9 @@ slayer-chords-ft/
 ## Krok po kroku
 
 ```bash
-# Tory: smoke (notebook) -> full (na vast.ai steruje run_full.py; patrz VAST_RUN.md).
-# Komendy ponizej to rdzen silnika — 1:1 z tym, co robi notebook full i run_full.py.
+# Tory: smoke -> run_smoke.py; full -> run_full.py (lokalnie z GPU albo vast; patrz VAST_RUN.md).
+# Notebooki w notebooks/ czytasz, by rozumiec etapy; skrypty sa tym, co uruchamiasz.
+# Komendy ponizej to rdzen silnika — 1:1 z tym, co robi run_smoke.py i run_full.py.
 
 # 0. Env (raz): conda create -n chords-ft python=3.12 -y && conda activate chords-ft
 #    pip install -r requirements.txt

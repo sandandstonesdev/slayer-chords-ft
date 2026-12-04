@@ -2,9 +2,12 @@
 
 Ten plik opisuje **tor pełnego runu** na wynajmowanej instancji GPU (vast.ai).
 Runem steruje skrypt **`run_full.py`**, który lustrzy notebook
-**`pipeline_chords_full.ipynb`** etap w etap — ten sam porządek, te same bramki
+**`notebooks/pipeline_chords_full.ipynb`** etap w etap — ten sam porządek, te same bramki
 i czerwone linie. Notebook czytasz po to, by rozumieć CO każdy etap robi;
 na instancji trzymasz się skryptu (resume, bramki i ochrona eval-raz są w nim).
+
+Preflight: **`python run_smoke.py`** (minuty, ta sama instancja) — testuje każde
+ogniwo na skali mini zanim odpalisz pełny run; działa też lokalnie z GPU.
 
 ```
 setup -> benchrepo -> data -> cpt -> bench1 -> sft -> eval -> merge -> neutral -> base9 -> publish
@@ -41,6 +44,7 @@ huggingface-cli login                    # token z uprawnieniami write, namespac
 ## 3. Uruchomienie
 
 ```bash
+python run_smoke.py                       # PREFLIGHT (minuty): kazde ogniwo na skali mini
 python run_full.py --list                 # lista etapów
 python run_full.py --dry-run --stages all # podgląd komend, nic nie uruchamia
 python run_full.py --stages all           # PEŁNY RUN (bez publikacji)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """run_full.py — sterownik pelnego runu "chords & scales" na vast.ai.
 
-Lustrzy notebook pipeline_chords_full.ipynb etap w etap (te same komendy, bramki
+Lustrzy notebook notebooks/pipeline_chords_full.ipynb etap w etap (te same komendy, bramki
 i czerwone linie; dokumentacja toru: VAST_RUN.md):
 
   setup -> benchrepo -> data -> cpt -> bench1 -> sft -> eval -> merge -> neutral -> base9 -> publish
@@ -39,6 +39,12 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+
+# Windows: przekierowany stdout uzywa locale (cp1250/1252) — ogonki i myslniki
+# padaja na UnicodeEncodeError albo wychodza mojibake; wymuszamy UTF-8 (Linux: no-op).
+for _s in (sys.stdout, sys.stderr):
+    if _s and hasattr(_s, "reconfigure") and (_s.encoding or "").lower() not in ("utf-8", "utf8"):
+        _s.reconfigure(encoding="utf-8")
 SEED = 21450
 RANK, ALPHA = 32, 32
 CTX = 512
@@ -149,6 +155,8 @@ def stage_data():
     banner("data: tests/test_conventions.py + build_chords (CPT + SFT + eval seen/unseen + rights log + sanity)")
     sh([sys.executable, "tests/test_conventions.py"])
     sh([sys.executable, "build_chords.py", "--seed", SEED])
+    if ARGS.dry_run:      # dry-run nie uruchamia build_chords — brak data/ na swiezym klonie to nie blad
+        return
     for f in ("cpt_train.jsonl", "sft_train.jsonl", "sft_eval_seen.jsonl",
               "sft_eval_unseen.jsonl", "rights_log.csv"):
         gate((ROOT / "data" / f).is_file(), f"build_chords nie stworzyl data/{f}")
@@ -210,6 +218,8 @@ def stage_cpt():
 def _bench1_prompts():
     """Demo generowania przed/po: wylacznie tematycznie — 3 akordy + 3 skale z treningu.
     (Anty-regresje na neutralnym PL mierzy osobno bench.py na CE — nie mieszamy z demo.)"""
+    if ARGS.dry_run:    # swiezy klon nie ma data/ — czytanie pomijamy w podgladzie komend
+        return []
     import json as _json
     pairs = [_json.loads(l) for l in (ROOT / "data/sft_train.jsonl").read_text(encoding="utf-8").splitlines()]
     chord = [p["prompt"] for p in pairs
@@ -229,13 +239,14 @@ def stage_bench1():
     sh([sys.executable, "bench.py", "--task", "cpt", "--val", "data/cpt_val.npz",
         "--ckpt", "outputs/chords_cpt/last.pt", "--name", "chords_cpt"])
     # neutral-PL (anty-regresja; prog delta CE < +0.05 czytasz z tabeli bench)
-    (ROOT / "data/neutral_pl.jsonl").write_text(
-        "".join(json.dumps({"text": t, "lang": "pl"}, ensure_ascii=False) + "\n" for t in NEUTRAL),
-        encoding="utf-8")
-    sh([sys.executable, "prepare_data.py", "--task", "cpt", "--in", "data/neutral_pl.jsonl",
-        "--val-frac", "0.9", "--seed", SEED, "--out-dir", "data/neutral"])
-    sh([sys.executable, "bench.py", "--task", "cpt", "--val", "data/neutral/cpt_val.npz",
-        "--ckpt", "outputs/chords_cpt/last.pt", "--name", "neutral_pl_cpt"])
+    if not ARGS.dry_run:      # zapis wymaga data/ (tworzy je etap data w prawdziwym runie)
+        (ROOT / "data/neutral_pl.jsonl").write_text(
+            "".join(json.dumps({"text": t, "lang": "pl"}, ensure_ascii=False) + "\n" for t in NEUTRAL),
+            encoding="utf-8")
+        sh([sys.executable, "prepare_data.py", "--task", "cpt", "--in", "data/neutral_pl.jsonl",
+            "--val-frac", "0.9", "--seed", SEED, "--out-dir", "data/neutral"])
+        sh([sys.executable, "bench.py", "--task", "cpt", "--val", "data/neutral/cpt_val.npz",
+            "--ckpt", "outputs/chords_cpt/last.pt", "--name", "neutral_pl_cpt"])
     # generowanie przed/po
     gen = lambda out, ckpt: [sys.executable, "generate.py", "--prompts", "bench/prompts_cpt.txt",
                              "--out", out, "--temp", "0", "--max-new-tokens", "220",
@@ -243,7 +254,7 @@ def stage_bench1():
                                  ["--ckpt", ckpt] if ckpt else [])
     sh(gen("bench/gen_base.txt", None), tail=6)
     sh(gen("bench/gen_cpt.txt", "outputs/chords_cpt/last.pt"), tail=6)
-    print("porownanie obok-obok: notebook 3.4 (albo cat bench/gen_base.txt bench/gen_cpt.txt)")
+    print("porownanie obok-obok: notebooks/pipeline_chords_smoke.ipynb 3.3 (albo cat bench/gen_base.txt bench/gen_cpt.txt)")
 
 
 def stage_sft():
@@ -267,6 +278,9 @@ def stage_eval():
             raise RuntimeError(
                 f"BRAMKA: {gp} juz istnieje — zamkniety test spalony RAZ. "
                 "Tylko --force-eval nadpisze (rob to wylacznie przy restartcie pelnego runu).")
+    if ARGS.dry_run:      # swiezy klon nie ma data/ — czytanie eval-setow pomijamy
+        print("dry-run: bramki eval sprawdzi score_eval.py (format 100% | seen > 90% | unseen > 60%)")
+        return
     for split in ("seen", "unseen"):
         prompts = [json.loads(l)["prompt"]
                    for l in (ROOT / f"data/sft_eval_{split}.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -279,8 +293,6 @@ def stage_eval():
     # grading + CI + bramki (format 100%, seen > 90%, unseen > 60%) + liczby do karty:
     # score_eval.py — ten sam skrypt co w recznym flow (zapisuje bench/full_metrics.json)
     sh([sys.executable, "score_eval.py"])
-    if ARGS.dry_run:
-        print("dry-run: bramki eval sprawdzi score_eval.py (format 100% | seen > 90% | unseen > 60%)")
 
 
 def stage_merge():
